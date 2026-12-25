@@ -281,6 +281,11 @@ function fileIcon(f) {
   if (/(zip|gzip|tar|rar|compressed)/.test(f.type)) [i, cls] = [FileArchive, 'amber'];
   if (/(javascript|json|css|html|xml)/.test(f.type)) [i, cls] = [FileCode2, 'blue'];
   if (f.type === 'application/pdf') [i, cls] = [FileText, 'red'];
+  if (f.preview === 'office')
+    [i, cls] = [
+      FileText,
+      /\.(xlsx?|ods)$/i.test(f.key) ? 'green' : /\.(pptx?|odp)$/i.test(f.key) ? 'amber' : 'blue',
+    ];
   return `<span class="fileicon ${cls}">${icon(i, 19)}</span>`;
 }
 async function renderObjects() {
@@ -342,7 +347,7 @@ async function load() {
         f,
         i,
       ) => `<tr data-index="${i}"><td><button class="filebtn">${fileIcon(f)}<span><b>${esc(fileName(f.key))}</b>${folder(f.key) ? `<small>${esc(folder(f.key))}</small>` : ''}</span></button></td>
-  <td>${visibility(f.visibility)}</td><td class="optional mono">${bytes(f.size)}</td><td class="date">${when(f.created)}</td><td class="actions">${smallButton(Link2, f.publicUrl ? 'Copy public URL' : 'Copy signed URL', 'data-link')}${smallButton(Download, 'Download', 'data-download')}${smallButton(ChevronRight, 'Object details', 'data-detail')}</td></tr>`,
+  <td>${visibility(f.visibility)}</td><td class="optional mono">${bytes(f.size)}</td><td class="date">${when(f.created)}</td><td class="actions">${f.preview ? smallButton(Eye, 'Preview document', 'data-open') : ''}${smallButton(Link2, f.preview ? 'Copy preview link' : f.publicUrl ? 'Copy public URL' : 'Copy signed URL', 'data-link')}${smallButton(Download, 'Download', 'data-download')}${smallButton(ChevronRight, 'Object details', 'data-detail')}</td></tr>`,
     )
     .join('')}</tbody></table>
   <footer><span>${offset + 1}–${offset + objects.length} of ${data.total} objects · ${bytes(data.bytes)}</span><span>${smallButton(ChevronLeft, 'Previous page', 'id="prev" ' + (!offset ? 'disabled' : ''))}${smallButton(ChevronRight, 'Next page', 'id="next" ' + (offset + objects.length >= data.total ? 'disabled' : ''))}</span></footer></div>`;
@@ -359,7 +364,8 @@ async function load() {
     if (!row) return;
     const f = objects[+row.dataset.index];
     guarded(async () => {
-      if (e.target.closest('[data-link]')) await copyURL(f);
+      if (e.target.closest('[data-open]')) await openPreview(f);
+      else if (e.target.closest('[data-link]')) await copyURL(f);
       else if (e.target.closest('[data-download]')) await download(f);
       else details(f);
     });
@@ -367,10 +373,23 @@ async function load() {
 }
 const sign = (f, expiresIn, download = false) =>
   api('objects/' + f.id + '/links', 'POST', { expiresIn, download });
-async function copyURL(f) {
-  if (f.publicUrl) return copy(f.publicUrl, 'Public link copied');
-  const link = await sign(f, me.linkTTL);
-  await copy(link.url, 'Signed link copied · expires ' + when(link.expires));
+async function openPreview(f, lifetime = me.linkTTL) {
+  const link = f.publicPreviewUrl || (await sign(f, lifetime)).previewUrl;
+  if (!link) throw Error('Preview unavailable. Download the original instead.');
+  location.assign(link);
+}
+async function copyURL(f, type = 'shareUrl', lifetime = me.linkTTL) {
+  const links = f.publicUrl
+    ? {
+        shareUrl: f.publicPreviewUrl || f.publicUrl,
+        url: f.publicUrl,
+        downloadUrl: f.publicUrl.replace('/f/', '/download/'),
+      }
+    : await sign(f, lifetime);
+  await copy(
+    links[type],
+    links.expires ? 'Copied · expires ' + when(links.expires) : 'Public link copied',
+  );
 }
 async function download(f) {
   const { url } = await sign(f, 600, true);
@@ -387,13 +406,15 @@ function details(f) {
       `
     <div class="filename">${fileIcon(f)} <b>${esc(f.key)}</b></div>
     ${canPreview ? '<div class="preview"><img alt="Object preview"></div>' : ''}
+    ${f.preview ? '<button class="full" id="open-preview">' + icon(Eye) + ' Preview document</button>' : ''}
     <dl><dt>Access</dt><dd>${visibility(f.visibility)}</dd><dt>Size</dt><dd>${bytes(f.size)}</dd>
     <dt>Content type</dt><dd>${esc(f.type)}</dd><dt>Uploaded</dt><dd>${when(f.created)}</dd>
     <dt>Object ID</dt><dd class="mono">${esc(f.id)}</dd><dt>SHA-256</dt><dd class="mono">${esc(f.sha256)}</dd>
     ${f.storageKey ? `<dt>S3 key</dt><dd class="mono">${esc(f.storageKey)}</dd>` : ''}</dl>
     <div class="line"></div>
-    <div class="pair"><b>Share a link</b>${isPublic ? '' : '<span class="muted">Expires after</span>'}</div>
-    <div class="buttons">${isPublic ? '' : `<select id="ttl" aria-label="Link lifetime"><option value="300">5 minutes</option><option value="3600" selected>1 hour</option><option value="86400">1 day</option><option value="604800">7 days</option></select>`}
+    <div class="pair"><b>Share a link</b><span class="muted">${isPublic ? 'Public' : 'Signed'}</span></div>
+    ${f.preview ? '<label class="link-format">Open as<select id="linktype"><option value="shareUrl">Browser preview</option><option value="url">Direct file</option><option value="downloadUrl">Download original</option></select></label>' : ''}
+    <div class="buttons">${isPublic ? '' : `<select id="ttl" aria-label="Link lifetime" title="Link lifetime"><option value="300">5 minutes</option><option value="3600" selected>1 hour</option><option value="86400">1 day</option><option value="604800">7 days</option></select>`}
     <button class="primary" id="copylink">${icon(Link2)} Copy ${isPublic ? 'public' : 'signed'} link</button>
     ${smallButton(Download, 'Download', 'id="download"')}</div>
     <div class="line"></div>
@@ -408,12 +429,11 @@ function details(f) {
     });
     img.onerror = () => (img.parentNode.hidden = true);
   }
+  const lifetime = () => Number($('#ttl')?.value || me.linkTTL);
+  if (f.preview)
+    $('#open-preview').onclick = (e) => guarded(() => openPreview(f, lifetime()), e.currentTarget);
   $('#copylink').onclick = (e) =>
-    guarded(async () => {
-      if (isPublic) return copyURL(f);
-      const link = await sign(f, +$('#ttl').value);
-      await copy(link.url, 'Link copied · expires ' + when(link.expires));
-    }, e.currentTarget);
+    guarded(() => copyURL(f, $('#linktype')?.value ?? 'shareUrl', lifetime()), e.currentTarget);
   $('#download').onclick = () => guarded(() => download(f));
   const act = (prompt, body) => {
     if (confirm(prompt))
@@ -542,10 +562,10 @@ function uploader(files = [], picker = false) {
         );
         done++;
         progress.value = progress.max;
-        out.innerHTML = `<span class="ok">Uploaded</span><button type="button" class="bare">${icon(Copy, 14)} Copy link</button>`;
+        out.innerHTML = `<span class="ok">Uploaded</span>${result.previewUrl ? '<a class="view-upload" rel="noopener noreferrer" target="_blank" href="' + esc(result.previewUrl) + '">' + icon(Eye, 14) + ' Preview</a>' : ''}<button type="button" class="bare">${icon(Copy, 14)} Copy link</button>`;
         out.querySelector('button').onclick = () =>
           copy(
-            result.url,
+            result.shareUrl || result.url,
             result.expires ? 'Copied · expires ' + when(result.expires) : 'Public link copied',
           );
       } catch (e) {
@@ -693,7 +713,7 @@ function sharex(token, pub) {
     Headers: { Authorization: 'Bearer ' + token },
     Body: 'MultipartFormData',
     FileFormName: 'file',
-    URL: '{json:url}',
+    URL: '{json:shareUrl}',
     ErrorMessage: '{json:error}',
   };
   const a = document.createElement('a');

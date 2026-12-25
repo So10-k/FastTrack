@@ -51,29 +51,44 @@ Use a ticket with a long enough lifetime and a maxBytes value at least as large 
 
 ## Routes
 
-| Method and path                | Access           | Request or result                                                                                                                                              |
-| ------------------------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /healthz`, `GET /readyz`  | Public           | Process health or storage readiness                                                                                                                            |
-| `GET /v1/me`                   | Key              | Folder, access scopes and server limits                                                                                                                        |
-| `POST /v1/upload`              | write            | Multipart field `file`. Query `key` is optional, otherwise a random folder is created under the scoped prefix. Optional `visibility=public` also needs publish |
-| `POST /v1/uploads`             | write            | Create a PUT ticket for `key`, optional `visibility`, `maxBytes` and `expiresIn`                                                                               |
-| `PUT /put/{id}?sig=…`          | Signed URL       | Raw bytes, optionally in chunks                                                                                                                                |
-| `HEAD /put/{id}?sig=…`         | Signed URL       | Next byte offset                                                                                                                                               |
-| `GET /v1/objects`              | read             | `items`, `total`, `bytes` and `offset`. Query `prefix`, `search`, `visibility`, `sort` (newest, name or size), `limit` (1–100), `offset`                       |
-| `GET /v1/objects/{id}`         | read             | Metadata for a UUID                                                                                                                                            |
-| `POST /v1/objects/{id}/links`  | read             | Optional JSON `{"expiresIn":600,"download":true}` returns `url` and `expires`                                                                                  |
-| `PATCH /v1/objects/{id}`       | publish          | `{"visibility":"public"}`, `{"visibility":"private"}` or `{"revokeLinks":true}`. All invalidate prior signed URLs                                              |
-| `DELETE /v1/objects/{id}`      | delete           | Permanent removal, HTTP 204                                                                                                                                    |
-| `GET` or `HEAD /f/{id}/{name}` | Public or signed | File delivery with a single byte range, ETag and If-None-Match                                                                                                 |
-| `POST /mcp`                    | Scoped key       | Stateless Streamable HTTP MCP                                                                                                                                  |
-| `GET /v1/activity`             | Admin            | Latest 100 management events. Downloads are excluded                                                                                                           |
-| `POST /v1/keys`                | Admin            | `{"name":"Agent","prefix":"agents/","scopes":["read","write"],"expiresIn":2592000}`. The token is returned once                                                |
-| `GET /v1/keys`                 | Admin            | List access keys without tokens                                                                                                                                |
-| `DELETE /v1/keys/{id}`         | Admin            | Revoke the key and outstanding upload tickets                                                                                                                  |
+| Method and path                       | Access           | Request or result                                                                                                                                              |
+| ------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /healthz`, `GET /readyz`         | Public           | Process health or storage readiness                                                                                                                            |
+| `GET /v1/me`                          | Key              | Folder, access scopes and server limits                                                                                                                        |
+| `POST /v1/upload`                     | write            | Multipart field `file`. Query `key` is optional, otherwise a random folder is created under the scoped prefix. Optional `visibility=public` also needs publish |
+| `POST /v1/uploads`                    | write            | Create a PUT ticket for `key`, optional `visibility`, `maxBytes` and `expiresIn`                                                                               |
+| `PUT /put/{id}?sig=…`                 | Signed URL       | Raw bytes, optionally in chunks                                                                                                                                |
+| `HEAD /put/{id}?sig=…`                | Signed URL       | Next byte offset                                                                                                                                               |
+| `GET /v1/objects`                     | read             | `items`, `total`, `bytes` and `offset`. Query `prefix`, `search`, `visibility`, `sort` (newest, name or size), `limit` (1–100), `offset`                       |
+| `GET /v1/objects/{id}`                | read             | Metadata for a UUID                                                                                                                                            |
+| `POST /v1/objects/{id}/links`         | read             | Optional JSON `{"expiresIn":600,"download":false}` returns the links described below and `expires`                                                             |
+| `PATCH /v1/objects/{id}`              | publish          | `{"visibility":"public"}`, `{"visibility":"private"}` or `{"revokeLinks":true}`. All invalidate prior signed URLs                                              |
+| `DELETE /v1/objects/{id}`             | delete           | Permanent removal, HTTP 204                                                                                                                                    |
+| `GET` or `HEAD /f/{id}/{name}`        | Public or signed | File delivery with a single byte range, ETag and If-None-Match                                                                                                 |
+| `GET` or `HEAD /view/{id}/{name}`     | Public or signed | HTML reader for supported documents. No conversion happens until the reader requests it.                                                                       |
+| `GET /render/{id}/{name}`             | Public or signed | Internal Office rendition for the reader. May respond with 422 if the file cannot be converted or 503 while busy.                                              |
+| `GET` or `HEAD /download/{id}/{name}` | Public or signed | Original bytes with attachment disposition, including range support                                                                                            |
+| `POST /mcp`                           | Scoped key       | Stateless Streamable HTTP MCP                                                                                                                                  |
+| `GET /v1/activity`                    | Admin            | Latest 100 management events. Downloads are excluded                                                                                                           |
+| `POST /v1/keys`                       | Admin            | `{"name":"Agent","prefix":"agents/","scopes":["read","write"],"expiresIn":2592000}`. The token is returned once                                                |
+| `GET /v1/keys`                        | Admin            | List access keys without tokens                                                                                                                                |
+| `DELETE /v1/keys/{id}`                | Admin            | Revoke the key and outstanding upload tickets                                                                                                                  |
 
 The internal console uses `POST /v1/session` to exchange an admin token or one-use launch code for a temporary session. `DELETE /v1/session` signs out. `POST /v1/launch` accepts only the long-lived admin token and issues a one-use, 60-second code. These routes are for the local console and launcher.
 
 ## Link behavior
+
+Upload receipts and `POST /v1/objects/{id}/links` include the following fields. Use returned URLs verbatim. The same fields are available over MCP.
+
+| Field         | Use                                                                                                                                                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shareUrl`    | Recommended for people and ShareX. Opens the reader whenever a preview is available.                                                                                                                                                    |
+| `previewUrl`  | Browser reader, or null for an unsupported file or forced download.                                                                                                                                                                     |
+| `url`         | Original bytes for API clients. A private inline PDF or Office URL navigated to in a browser redirects to the reader. HEAD, byte ranges and ordinary API fetches still return the source metadata or bytes. Public URLs stay cacheable. |
+| `downloadUrl` | Save the original. Readers also contain a download button.                                                                                                                                                                              |
+| `expires`     | Unix time in seconds shared by all links in the receipt. Null for a public upload.                                                                                                                                                      |
+
+Metadata includes `preview` (pdf, office, text or null) and `publicPreviewUrl` (null for private or unsupported files). Use `download: true` for an attachment-only response. The reader and Office rendition both check the original signature and revision. A reader link conveys permission to access the source, including downloading it. Converting or opening a preview never extends a link's lifetime. The reader returns an HTML error page for expired or missing links.
 
 Default privacy is private. Download links default to one hour, upload links to 15 minutes. Both accept lifetimes from one second to seven days. A key can expire sooner than a signed download it creates. Revoking a key stops API calls and pending uploads. Revoke outstanding downloads on the object itself. A public object remains public until you change its visibility or delete it.
 

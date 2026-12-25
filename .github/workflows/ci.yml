@@ -20,5 +20,6 @@ jobs:
           docker compose up -d --build --wait --wait-timeout 150
           curl --fail http://127.0.0.1:8787/readyz
           FT_TEST_S3=1 node --env-file=.env --test test/s3.test.mjs
+          FT_TEST_PREVIEW=1 node --env-file=.env --test test/compose.test.mjs
       - if: always()
         run: docker compose down

@@ -1,6 +1,6 @@
 {
   "name": "fasttrack-storage",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Self-hosted object delivery for apps, AI agents and ShareX",
   "type": "module",
   "license": "MIT",
@@ -36,6 +36,7 @@
     "@types/mime-types": "3.0.1",
     "@types/node": "24.19.5",
     "esbuild": "0.28.2",
+    "pdfjs-dist": "6.5.438",
     "prettier": "3.10.3",
     "typescript": "7.1.2"
   }

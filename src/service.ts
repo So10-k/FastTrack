@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { Catalog } from './catalog.js';
 import { Storage } from './storage.js';
+import { OfficePreviews, previewKind } from './preview.js';
 import { ApiError, check, checkUpload, matches, nameOf, now, visibility } from './core.js';
 import type { Principal, Upload, FileObject } from './core.js';
 import type { Config } from './config.js';
@@ -25,6 +26,7 @@ export const CHUNK = 16 * 1024 ** 2;
 export class Service {
   catalog: Catalog;
   storage: Storage;
+  previews = new OfficePreviews();
   cfg: Config;
   private uploads = 0;
   private busy = new Set<string>();
@@ -60,18 +62,29 @@ export class Service {
   }
   close() {
     clearInterval(this.timer);
+    this.previews.close();
     this.storage.close();
     this.catalog.close();
   }
-  publicURL(f: FileObject) {
-    return this.cfg.base + '/f/' + f.id + '/' + encodeURIComponent(nameOf(f.key));
+  fileURL(f: FileObject, route: 'f' | 'view' | 'download' = 'f') {
+    return this.cfg.base + '/' + route + '/' + f.id + '/' + encodeURIComponent(nameOf(f.key));
+  }
+  private links(f: FileObject, query = '', download = false) {
+    const url = this.fileURL(f) + query;
+    const previewUrl =
+      !download && previewKind(f, this.cfg.officeSocket) ? this.fileURL(f, 'view') + query : null;
+    const downloadUrl = download ? url : this.fileURL(f, 'download') + query;
+    return { url, previewUrl, downloadUrl, shareUrl: previewUrl ?? url };
   }
   describe(f: FileObject) {
     const { revision, storageKey, ...meta } = f;
+    const preview = previewKind(f, this.cfg.officeSocket);
     return {
       ...meta,
       ...(this.cfg.s3 ? { storageKey } : {}),
-      publicUrl: f.visibility === 'public' ? this.publicURL(f) : null,
+      preview,
+      publicUrl: f.visibility === 'public' ? this.fileURL(f) : null,
+      publicPreviewUrl: f.visibility === 'public' && preview ? this.fileURL(f, 'view') : null,
     };
   }
   list(p: Principal, query: unknown) {
@@ -88,7 +101,7 @@ export class Service {
     const mode = download ? 'download' : 'inline';
     const sig = this.mac(['get', f.id, f.revision, expires, mode]);
     return {
-      url: this.publicURL(f) + '?' + new URLSearchParams({ expires: String(expires), mode, sig }),
+      ...this.links(f, '?' + new URLSearchParams({ expires: String(expires), mode, sig }), download),
       expires,
     };
   }
@@ -203,7 +216,7 @@ export class Service {
       const f = this.catalog.finish(p, obj.id, size, sha256);
       const receipt =
         f.visibility === 'public'
-          ? { url: this.publicURL(f), expires: null }
+          ? { ...this.links(f), expires: null }
           : this.signed(f, this.cfg.linkTTL);
       return { ...this.describe(f), ...receipt };
     } catch (e) {
@@ -222,6 +235,7 @@ export class Service {
     const f = this.catalog.get(id);
     check(p, 'delete', f.key);
     this.catalog.mark(id, 'removing');
+    this.previews.remove(id);
     await this.storage.remove(f);
     this.catalog.forget(id);
     this.catalog.log(p, 'Deleted', f.key);

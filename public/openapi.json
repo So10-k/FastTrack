@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FastTrack",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Object storage for apps and agents. Use a scoped key for management operations. Use signed URLs as returned, without adding authorization headers.",
     "license": {
       "name": "MIT",
@@ -75,7 +75,10 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["private", "public"]
+              "enum": [
+                "private",
+                "public"
+              ]
             }
           },
           {
@@ -84,7 +87,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["newest", "name", "size"]
+              "enum": [
+                "newest",
+                "name",
+                "size"
+              ]
             }
           },
           {
@@ -224,10 +231,15 @@
                     "properties": {
                       "visibility": {
                         "type": "string",
-                        "enum": ["private", "public"]
+                        "enum": [
+                          "private",
+                          "public"
+                        ]
                       }
                     },
-                    "required": ["visibility"],
+                    "required": [
+                      "visibility"
+                    ],
                     "additionalProperties": false
                   },
                   {
@@ -238,7 +250,9 @@
                         "const": true
                       }
                     },
-                    "required": ["revokeLinks"],
+                    "required": [
+                      "revokeLinks"
+                    ],
                     "additionalProperties": false
                   }
                 ]
@@ -351,7 +365,10 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["private", "public"]
+              "enum": [
+                "private",
+                "public"
+              ]
             }
           }
         ],
@@ -367,7 +384,9 @@
                     "format": "binary"
                   }
                 },
-                "required": ["file"]
+                "required": [
+                  "file"
+                ]
               }
             }
           }
@@ -415,7 +434,10 @@
                   },
                   "visibility": {
                     "type": "string",
-                    "enum": ["private", "public"]
+                    "enum": [
+                      "private",
+                      "public"
+                    ]
                   },
                   "expiresIn": {
                     "type": "integer",
@@ -427,7 +449,9 @@
                     "minimum": 1
                   }
                 },
-                "required": ["key"]
+                "required": [
+                  "key"
+                ]
               }
             }
           }
@@ -524,7 +548,10 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["offset", "complete"]
+                  "required": [
+                    "offset",
+                    "complete"
+                  ]
                 }
               }
             }
@@ -633,7 +660,10 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["inline", "download"]
+              "enum": [
+                "inline",
+                "download"
+              ]
             }
           },
           {
@@ -675,6 +705,9 @@
                 }
               }
             }
+          },
+          "302": {
+            "description": "Private inline PDF or Office link opened by a browser. The Location header points at the reader."
           },
           "304": {
             "description": "Unchanged"
@@ -735,7 +768,10 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["inline", "download"]
+              "enum": [
+                "inline",
+                "download"
+              ]
             }
           },
           {
@@ -777,6 +813,416 @@
           }
         }
       }
+    },
+    "/download/{id}/{name}": {
+      "get": {
+        "operationId": "downloadOriginal",
+        "summary": "Save the original file as an attachment",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expires",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inline",
+                "download"
+              ]
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Partial file",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Unchanged"
+          },
+          "default": {
+            "description": "Request error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headOriginalDownload",
+        "summary": "Save the original file as an attachment",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expires",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inline",
+                "download"
+              ]
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File"
+          },
+          "206": {
+            "description": "Partial file"
+          },
+          "304": {
+            "description": "Unchanged"
+          },
+          "default": {
+            "description": "Request error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/view/{id}/{name}": {
+      "get": {
+        "operationId": "viewDocument",
+        "summary": "Open the browser reader",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expires",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inline",
+                "download"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Open the browser reader",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Link missing, revoked or expired"
+          },
+          "404": {
+            "description": "Unknown file or unsupported preview"
+          }
+        }
+      },
+      "head": {
+        "operationId": "headDocumentViewer",
+        "summary": "Check the reader link without converting the file",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expires",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inline",
+                "download"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check the reader link without converting the file"
+          },
+          "403": {
+            "description": "Link missing, revoked or expired"
+          },
+          "404": {
+            "description": "Unknown file or unsupported preview"
+          }
+        }
+      }
+    },
+    "/render/{id}/{name}": {
+      "get": {
+        "operationId": "renderOffice",
+        "summary": "Read the Office rendition used by the reader",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expires",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inline",
+                "download"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the Office rendition used by the reader",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Link missing, revoked or expired"
+          },
+          "404": {
+            "description": "Unknown file or unsupported preview"
+          },
+          "422": {
+            "description": "Conversion failed or document is unsupported"
+          },
+          "503": {
+            "description": "Preview worker is busy or unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -794,7 +1240,9 @@
             "type": "string"
           }
         },
-        "required": ["error"]
+        "required": [
+          "error"
+        ]
       },
       "ObjectMetadata": {
         "type": "object",
@@ -823,17 +1271,55 @@
           },
           "visibility": {
             "type": "string",
-            "enum": ["private", "public"]
+            "enum": [
+              "private",
+              "public"
+            ]
           },
           "publicUrl": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uri"
           },
           "storageKey": {
             "type": "string"
+          },
+          "preview": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pdf",
+              "office",
+              "text",
+              null
+            ],
+            "description": "Available reader for this file and deployment."
+          },
+          "publicPreviewUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "Public reader link, or null."
           }
         },
-        "required": ["id", "key", "type", "size", "sha256", "created", "visibility", "publicUrl"]
+        "required": [
+          "id",
+          "key",
+          "type",
+          "size",
+          "sha256",
+          "created",
+          "visibility",
+          "publicUrl",
+          "preview",
+          "publicPreviewUrl"
+        ]
       },
       "UploadReceipt": {
         "type": "object",
@@ -862,10 +1348,16 @@
           },
           "visibility": {
             "type": "string",
-            "enum": ["private", "public"]
+            "enum": [
+              "private",
+              "public"
+            ]
           },
           "publicUrl": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uri"
           },
           "storageKey": {
@@ -873,10 +1365,53 @@
           },
           "url": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "description": "Original file endpoint. Use shareUrl for the reader."
           },
           "expires": {
-            "type": ["integer", "null"]
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "preview": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pdf",
+              "office",
+              "text",
+              null
+            ],
+            "description": "Available reader for this file and deployment."
+          },
+          "publicPreviewUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "Public reader link, or null."
+          },
+          "previewUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "Browser reader when supported and inline viewing is requested."
+          },
+          "shareUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Recommended link for people. Falls back to url when there is no reader."
+          },
+          "downloadUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Download the original file as an attachment."
           }
         },
         "required": [
@@ -889,7 +1424,12 @@
           "visibility",
           "publicUrl",
           "url",
-          "expires"
+          "expires",
+          "preview",
+          "publicPreviewUrl",
+          "previewUrl",
+          "shareUrl",
+          "downloadUrl"
         ]
       },
       "DownloadLink": {
@@ -897,20 +1437,47 @@
         "properties": {
           "url": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "description": "Original file endpoint. Use shareUrl for the reader."
           },
           "expires": {
             "type": "integer"
+          },
+          "previewUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "Browser reader when supported and inline viewing is requested."
+          },
+          "shareUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Recommended link for people. Falls back to url when there is no reader."
+          },
+          "downloadUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Download the original file as an attachment."
           }
         },
-        "required": ["url", "expires"]
+        "required": [
+          "url",
+          "expires",
+          "previewUrl",
+          "shareUrl",
+          "downloadUrl"
+        ]
       },
       "UploadLink": {
         "type": "object",
         "properties": {
           "method": {
             "type": "string",
-            "enum": ["PUT"]
+            "enum": [
+              "PUT"
+            ]
           },
           "url": {
             "type": "string",
@@ -926,7 +1493,13 @@
             "type": "integer"
           }
         },
-        "required": ["method", "url", "expires", "maxBytes", "chunkBytes"]
+        "required": [
+          "method",
+          "url",
+          "expires",
+          "maxBytes",
+          "chunkBytes"
+        ]
       },
       "ObjectList": {
         "type": "object",
@@ -947,7 +1520,12 @@
             "type": "integer"
           }
         },
-        "required": ["items", "total", "bytes", "offset"]
+        "required": [
+          "items",
+          "total",
+          "bytes",
+          "offset"
+        ]
       },
       "Account": {
         "type": "object",
@@ -968,7 +1546,12 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["read", "write", "publish", "delete"]
+              "enum": [
+                "read",
+                "write",
+                "publish",
+                "delete"
+              ]
             }
           },
           "origin": {
@@ -977,7 +1560,10 @@
           },
           "storage": {
             "type": "string",
-            "enum": ["disk", "s3"]
+            "enum": [
+              "disk",
+              "s3"
+            ]
           },
           "maxBytes": {
             "type": "integer"
@@ -989,7 +1575,13 @@
             "type": "integer"
           }
         },
-        "required": ["id", "name", "prefix", "scopes", "maxBytes"]
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "scopes",
+          "maxBytes"
+        ]
       }
     }
   }

@@ -3,7 +3,9 @@ import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, createReadStream } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Readable } from 'node:stream';
 import { contentType } from 'mime-types';
 import { z } from 'zod';
@@ -23,6 +25,18 @@ import {
 import { Sessions } from './sessions.js';
 import { Service } from './service.js';
 import { makeTools } from './tools.js';
+import { previewKind } from './preview.js';
+
+const viewerHtml = readFileSync(new URL('./public/viewer.html', import.meta.url), 'utf8');
+const readerPolicy =
+  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+function viewer(reply: FastifyReply, kind: 'text' | 'office' | 'pdf' | 'unavailable', size = 0) {
+  return reply
+    .header('Content-Security-Policy', readerPolicy)
+    .header('X-Robots-Tag', 'noindex, nofollow, noarchive')
+    .type('text/html; charset=utf-8')
+    .send(viewerHtml.replace('__KIND__', kind).replace('__SIZE__', String(size)));
+}
 
 const params = z.object({ id });
 const objectId = (req: FastifyRequest) => params.parse(req.params).id;
@@ -77,7 +91,11 @@ export async function build(cfg: Config) {
         .header('Access-Control-Allow-Origin', origin)
         .header('Vary', 'Origin')
         .header('Access-Control-Expose-Headers', 'Upload-Offset');
-    } else if (req.url.startsWith('/f/') || req.url === '/openapi.json') {
+    } else if (
+      req.url.startsWith('/f/') ||
+      req.url.startsWith('/download/') ||
+      req.url === '/openapi.json'
+    ) {
       reply
         .header('Access-Control-Allow-Origin', '*')
         .header(
@@ -88,7 +106,9 @@ export async function build(cfg: Config) {
       throw new ApiError(403, 'Cross-origin request not allowed');
     }
   });
-  app.setErrorHandler((error: Error & { statusCode?: number }, _req, reply) => {
+  app.setErrorHandler((error: Error & { statusCode?: number }, req, reply) => {
+    if (req.url.startsWith('/view/') && (error.statusCode === 403 || error.statusCode === 404))
+      return viewer(reply.code(error.statusCode), 'unavailable');
     if (error instanceof z.ZodError) {
       const issue = error.issues[0];
       return reply
@@ -116,6 +136,8 @@ export async function build(cfg: Config) {
     'index.html',
     'app.css',
     'app.js',
+    'viewer.js',
+    'viewer.css',
     'mark.svg',
     'inter.woff2',
     'plex.woff2',
@@ -134,6 +156,21 @@ export async function build(cfg: Config) {
       return reply.type(contentType(file) || 'application/octet-stream').send(bytes);
     });
   }
+  const pdfRoot = fileURLToPath(new URL('./public/pdfjs/', import.meta.url));
+  const pdfFiles = new Set(
+    readdirSync(pdfRoot, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => join(e.parentPath, e.name).slice(pdfRoot.length).replaceAll('\\', '/')),
+  );
+  app.get('/pdfjs/*', async (req, reply) => {
+    const file = (req.params as { '*': string })['*'];
+    if (!pdfFiles.has(file)) throw new ApiError(404, 'Resource not found');
+    return reply
+      .header('Cache-Control', 'public, max-age=0, must-revalidate')
+      .header('Content-Security-Policy', readerPolicy)
+      .type(contentType(file) || 'application/octet-stream')
+      .send(createReadStream(join(pdfRoot, file)));
+  });
   const apiSchema = JSON.parse(readFileSync(new URL('./public/openapi.json', import.meta.url), 'utf8'));
   app.get('/openapi.json', async () => ({ ...apiSchema, servers: [{ url: cfg.base }] }));
   app.get('/healthz', async () => ({ status: 'ok' }));
@@ -216,9 +253,9 @@ export async function build(cfg: Config) {
     const body = z
       .union([z.object({ visibility }).strict(), z.object({ revokeLinks: z.literal(true) }).strict()])
       .parse(req.body);
-    return service.describe(
-      cat.change(p, objectId(req), 'visibility' in body ? body.visibility : undefined),
-    );
+    const updated = cat.change(p, objectId(req), 'visibility' in body ? body.visibility : undefined);
+    service.previews.remove(updated.id);
+    return service.describe(updated);
   });
   app.delete('/v1/objects/:id', async (req, reply) => {
     await service.delete(user(req), objectId(req));
@@ -274,17 +311,60 @@ export async function build(cfg: Config) {
       return reply.code('offset' in result ? 202 : 201).send(result);
     });
   });
-  const deliver = async (req: FastifyRequest, reply: FastifyReply) => {
+  const authorizeFile = (req: FastifyRequest) => {
     const { id, name } = params.extend({ name: z.string() }).parse(req.params);
     const f = cat.get(id);
     if (name !== nameOf(f.key)) throw new ApiError(404, 'Object not found');
     const { isPublic, download } = service.verify(f, req.query as Record<string, unknown>);
+    return { f, name, isPublic, download };
+  };
+  app.get('/view/:id/:name', async (req, reply) => {
+    const { f, download } = authorizeFile(req);
+    const kind = previewKind(f, cfg.officeSocket);
+    if (download || !kind) throw new ApiError(404, 'Preview unavailable');
+    return viewer(reply, kind, f.size);
+  });
+  app.get('/render/:id/:name', { exposeHeadRoute: false }, async (req, reply) => {
+    const { f, download } = authorizeFile(req);
+    if (download || !cfg.officeSocket || previewKind(f, cfg.officeSocket) !== 'office')
+      throw new ApiError(404, 'Preview unavailable');
+    const data = await service.previews.pdf(service.storage, cfg.officeSocket, f);
+    // A conversion can outlast a link or an access change. Recheck before sending bytes.
+    authorizeFile(req);
+    return reply
+      .type('application/pdf')
+      .header('Content-Disposition', 'attachment; filename="preview.pdf"')
+      .header('Cache-Control', 'private, no-store, no-transform')
+      .send(data);
+  });
+  const deliver = async (req: FastifyRequest, reply: FastifyReply) => {
+    const { f, name, isPublic, download } = authorizeFile(req);
+    const force = download || req.url.startsWith('/download/');
+    // Make existing private document links work in tabs. Non-browser clients, range
+    // requests, and all public CDN URLs retain their original byte-for-byte contract.
+    const kind = previewKind(f, cfg.officeSocket);
+    if (
+      !force &&
+      !isPublic &&
+      (kind === 'office' || kind === 'pdf') &&
+      req.method === 'GET' &&
+      !req.headers.range &&
+      (req.headers['sec-fetch-dest'] === 'document' || req.headers.accept?.includes('text/html'))
+    ) {
+      const query = new URL(req.url, cfg.base).search;
+      return reply.redirect(service.fileURL(f, 'view') + query);
+    }
     const etag = '"' + f.sha256 + '"';
     const inline =
       /^(image\/(png|jpeg|gif|webp|avif|bmp|x-icon)|audio\/[\w+.-]+|video\/[\w+.-]+|font\/[\w+.-]+|text\/(plain|css|javascript)|application\/(json|javascript|wasm))$/.test(
         f.type,
       );
-    const disposition = download || !inline ? 'attachment' : 'inline';
+    const disposition = force || !(inline || kind === 'pdf') ? 'attachment' : 'inline';
+    if (disposition === 'inline' && kind === 'pdf')
+      reply.header(
+        'Content-Security-Policy',
+        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      );
     const fallback = name.replace(/[^a-zA-Z0-9 ._-]/g, '_');
     const encoded = encodeURIComponent(name).replace(
       /['()*]/g,
@@ -320,6 +400,8 @@ export async function build(cfg: Config) {
   };
   app.head('/f/:id/:name', deliver);
   app.get('/f/:id/:name', { exposeHeadRoute: false }, deliver);
+  app.head('/download/:id/:name', deliver);
+  app.get('/download/:id/:name', { exposeHeadRoute: false }, deliver);
   app.post('/mcp', { config: { rateLimit: { max: 600, timeWindow: 60000 } } }, async (req, reply) => {
     const p = user(req);
     if (p.admin) throw new ApiError(403, 'Use a scoped access key for MCP');

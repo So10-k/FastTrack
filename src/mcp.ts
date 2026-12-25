@@ -13,7 +13,7 @@ if (
   !(base.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
 )
   throw new Error('Use HTTPS or a loopback endpoint');
-const info = { name: 'fasttrack-stdio', version: '0.1.0' };
+const info = { name: 'fasttrack-stdio', version: '0.2.0' };
 const remote = new Client(info);
 const transport = new StreamableHTTPClientTransport(new URL('/mcp', base), {
   requestInit: { headers: { Authorization: 'Bearer ' + token }, redirect: 'error' },

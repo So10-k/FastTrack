@@ -26,6 +26,7 @@ export function config(env: NodeJS.ProcessEnv = process.env) {
     admin,
     signing,
     path: resolve(env.FT_DATA || 'data'),
+    officeSocket: env.FT_OFFICE_SOCKET ? resolve(env.FT_OFFICE_SOCKET) : undefined,
     limit: positive.max(50 * 1024 ** 3).parse(env.FT_MAX_BYTES ?? 1024 ** 3),
     quota: positive.parse(env.FT_QUOTA_BYTES ?? 50 * 1024 ** 3),
     stagingLimit: positive.parse(env.FT_STAGING_BYTES ?? 4 * 1024 ** 3),

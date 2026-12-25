@@ -1273,3 +1273,35 @@ fieldset span {
     font-size: 16px;
   }
 }
+
+.link-format {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.link-format select {
+  width: auto;
+  font-size: 13px;
+  min-width: 165px;
+  color: var(--ink);
+}
+.view-upload {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: #4a4e56;
+  font-size: 12px;
+  font-weight: 550;
+  text-decoration: none;
+  margin-left: auto;
+}
+.view-upload:hover {
+  text-decoration: underline;
+}
+.outcome:has(.view-upload) {
+  flex-wrap: wrap;
+  gap: 6px;
+}

@@ -52,25 +52,36 @@ To use an existing S3-compatible service, run FastTrack directly with Node and a
 
 ## Configuration
 
-| Variable                           | Default                     | Purpose                                                          |
-| ---------------------------------- | --------------------------- | ---------------------------------------------------------------- |
-| FT_ORIGIN                          | http://127.0.0.1:8787       | External origin and signed-link base                             |
-| FT_HOST, FT_PORT                   | 127.0.0.1, 8787             | Node listener or published Compose app port                      |
-| FT_DATA                            | ./data                      | Catalog, staging and optional local objects                      |
-| FT_ADMIN_TOKEN, FT_SIGNING_KEY     | Generated separately        | Operator access and link signing                                 |
-| FT_STORAGE                         | disk                        | disk or s3                                                       |
-| FT_MAX_BYTES                       | 1073741824                  | Per-file limit, 1 GiB                                            |
-| FT_QUOTA_BYTES                     | 53687091200                 | Total committed file bytes, 50 GiB                               |
-| FT_STAGING_BYTES                   | 4294967296                  | Temporary chunk reservations, 4 GiB                              |
-| FT_MAX_CONCURRENT_UPLOADS          | 4                           | Parallel writes                                                  |
-| FT_DEFAULT_LINK_TTL                | 3600                        | Private receipt lifetime in seconds                              |
-| FT_PUBLIC_TTL                      | 300                         | Public cache lifetime in seconds, zero disables caching          |
-| FT_CORS_ORIGINS                    | Empty                       | Comma-separated origins allowed to use signed PUT from a browser |
-| FT_S3_ENDPOINT, FT_S3_PORT         | http://127.0.0.1:8333, 8333 | S3 service origin and published Compose storage port             |
-| FT_S3_BUCKET, FT_S3_REGION         | fasttrack, us-east-1        | S3 location                                                      |
-| FT_S3_ACCESS_KEY, FT_S3_SECRET_KEY | Generated                   | Private S3 credentials                                           |
+| Variable                           | Default                     | Purpose                                                                        |
+| ---------------------------------- | --------------------------- | ------------------------------------------------------------------------------ |
+| FT_ORIGIN                          | http://127.0.0.1:8787       | External origin and signed-link base                                           |
+| FT_HOST, FT_PORT                   | 127.0.0.1, 8787             | Node listener or published Compose app port                                    |
+| FT_DATA                            | ./data                      | Catalog, staging and optional local objects                                    |
+| FT_ADMIN_TOKEN, FT_SIGNING_KEY     | Generated separately        | Operator access and link signing                                               |
+| FT_STORAGE                         | disk                        | disk or s3                                                                     |
+| FT_MAX_BYTES                       | 1073741824                  | Per-file limit, 1 GiB                                                          |
+| FT_QUOTA_BYTES                     | 53687091200                 | Total committed file bytes, 50 GiB                                             |
+| FT_STAGING_BYTES                   | 4294967296                  | Temporary chunk reservations, 4 GiB                                            |
+| FT_MAX_CONCURRENT_UPLOADS          | 4                           | Parallel writes                                                                |
+| FT_DEFAULT_LINK_TTL                | 3600                        | Private receipt lifetime in seconds                                            |
+| FT_PUBLIC_TTL                      | 300                         | Public cache lifetime in seconds, zero disables caching                        |
+| FT_CORS_ORIGINS                    | Empty                       | Comma-separated origins allowed to use signed PUT from a browser               |
+| FT_OFFICE_SOCKET                   | Unset on bare Node          | Path to the Office converter's Unix socket. Compose supplies it automatically. |
+| FT_S3_ENDPOINT, FT_S3_PORT         | http://127.0.0.1:8333, 8333 | S3 service origin and published Compose storage port                           |
+| FT_S3_BUCKET, FT_S3_REGION         | fasttrack, us-east-1        | S3 location                                                                    |
+| FT_S3_ACCESS_KEY, FT_S3_SECRET_KEY | Generated                   | Private S3 credentials                                                         |
 
 Keep physical disk headroom for staged files, concurrent uploads, the database, and SeaweedFS space reclamation. The logical quota is not a disk reservation. A single operator can create many keys, but quotas apply to the deployment as a whole.
+
+## Office previews
+
+Compose builds the `preview` service from Debian's LibreOffice packages. It shares only the `preview-ipc` socket directory with FastTrack. The app sends the format and source bytes to the worker over a Unix socket. The worker runs unprivileged, has no network interface beyond loopback, sees no credentials or storage volume, and uses a temporary profile for each conversion. Its writable workspace is a 512 MiB tmpfs. Macros and document link updates are disabled on load. Keep the image up to date by periodically rebuilding it with current packages.
+
+The worker processes one file at a time with a 45-second conversion timeout. It accepts original files up to 32 MiB and returns at most 64 MiB of PDF. Packaged documents are limited to 20,000 entries and 256 MiB of uncompressed content. The app deduplicates concurrent requests for the same object and caches up to 96 MiB of rendered PDFs in memory for five minutes. It checks access even on cache hits and after conversion. The worker socket and preview cache need no backup.
+
+For an existing Compose deployment, preserve the original `.env`, project name and volumes. Build and start the worker, then update the app with `docker compose up -d --build --wait`. No catalog migration is required. Direct Node deployments provide PDF and text previews without a worker. To enable Office previews there, point `FT_OFFICE_SOCKET` at a socket shared with an isolated worker running as the same numeric user. Keep the worker off public networks.
+
+Serve `/view/`, `/render/`, `/download/`, `/pdfjs/`, `/viewer.js` and `/viewer.css` through the same origin as the app. Preserve query strings, content types and response cache directives. Never force an edge cache for reader pages, Office conversions or signed requests.
 
 ## Backup and recovery
 

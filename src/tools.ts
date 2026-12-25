@@ -32,7 +32,13 @@ async function result(fn: () => object | Promise<object>): Promise<CallToolResul
 }
 
 export function makeTools(service: Service, p: Principal) {
-  const server = new McpServer({ name: 'fasttrack', version: '0.1.0' });
+  const server = new McpServer(
+    { name: 'fasttrack', version: '0.2.0' },
+    {
+      instructions:
+        'When asked to share a file, return shareUrl for in-browser viewing and downloadUrl for the original. Use url for raw bytes in apps. Links may expire. Never publish unless explicitly asked.',
+    },
+  );
   server.registerTool(
     'account',
     {
@@ -82,7 +88,7 @@ export function makeTools(service: Service, p: Principal) {
       'sign_download',
       {
         description:
-          'Create an expiring GET/HEAD URL. Anyone who has the URL can read the object until expiry. Share it only with intended recipients.',
+          'Return shareUrl (opens supported documents in a reader), downloadUrl (original file), previewUrl (reader or null) and url (raw bytes). Anyone with a link can read the file until expiry.',
         inputSchema: { id, expiresIn: ttl.default(3600), download: z.boolean().default(false) },
         annotations: create,
       },
@@ -108,7 +114,7 @@ export function makeTools(service: Service, p: Principal) {
       'upload_text',
       {
         description:
-          'Save UTF-8 text, code, JSON or a document under a new key, private unless explicitly published. Returns a link. Maximum 256 KiB.',
+          'Save UTF-8 text, code, JSON or a document under a new key. Return shareUrl to view or downloadUrl to save. Maximum 256 KiB.',
         inputSchema: { ...writeShape, text: z.string().max(262144) },
         annotations: create,
       },
@@ -123,7 +129,7 @@ export function makeTools(service: Service, p: Principal) {
       'upload_base64',
       {
         description:
-          'Upload a small binary file as standard padded base64. For files larger than 192 KiB use sign_upload.',
+          'Upload a small binary file as standard padded base64. Return shareUrl to view or downloadUrl to save. For files larger than 192 KiB use sign_upload.',
         inputSchema: { ...writeShape, base64: z.string().max(262144).base64() },
         annotations: create,
       },

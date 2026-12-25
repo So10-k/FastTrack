@@ -33,6 +33,10 @@ for (const type of ['http', 'stdio'])
       assert.ok(!answer.isError);
       const { id } = answer.structuredContent;
       const link = (await call('sign_download', { id, expiresIn: 60 })).structuredContent;
+      assert.equal(answer.structuredContent.previewUrl, answer.structuredContent.shareUrl);
+      assert.equal(link.shareUrl, link.previewUrl);
+      assert.match((await fetch(link.previewUrl)).headers.get('content-type'), /^text\/html/);
+      assert.match((await fetch(link.downloadUrl)).headers.get('content-disposition'), /^attachment/);
       assert.equal(await (await fetch(link.url)).text(), 'こんにちは!');
       assert.equal((await call('get_object', { id })).structuredContent.key, 'agents/hello.txt');
       const binary = (await call('upload_base64', { key: 'agents/zero.bin', base64: 'AAEC' }))
