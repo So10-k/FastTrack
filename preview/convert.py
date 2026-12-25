@@ -1,6 +1,5 @@
 """Open exactly one document in a fresh LibreOffice profile and export a read-only rendition."""
 from pathlib import Path
-import secrets
 import subprocess
 import sys
 import time
@@ -41,9 +40,9 @@ def validate(source):
                 raise ValueError("Document exceeds preview budget")
 
 
-def convert(source):
+def convert(source, pipe_name):
     validate(source)
-    pipe = "pipe,name=fasttrack_" + secrets.token_hex(12) + ";urp;"
+    pipe = "pipe,name=" + pipe_name + ";urp;"
     profile = (source.parent / "profile").as_uri()
     office = subprocess.Popen([
         "/usr/bin/soffice", "-env:UserInstallation=" + profile, "--headless",
@@ -95,10 +94,12 @@ def convert(source):
             document.dispose()
             desktop.terminate()
     finally:
-        if office.poll() is None:
+        try:
+            office.wait(timeout=1)
+        except subprocess.TimeoutExpired:
             office.terminate()
-        office.wait(timeout=3)
+            office.wait(timeout=3)
 
 
 if __name__ == "__main__":
-    convert(Path(sys.argv[1]).resolve())
+    convert(Path(sys.argv[1]).resolve(), sys.argv[2])

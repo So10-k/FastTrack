@@ -21,5 +21,6 @@ jobs:
           curl --fail http://127.0.0.1:8787/readyz
           FT_TEST_S3=1 node --env-file=.env --test test/s3.test.mjs
           FT_TEST_PREVIEW=1 node --env-file=.env --test test/compose.test.mjs
+          docker compose exec -T preview python3 -c 'from pathlib import Path; assert not list(Path("/tmp").glob("OSL_PIPE_fasttrack_*"))'
       - if: always()
         run: docker compose down

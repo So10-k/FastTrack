@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FastTrack",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "description": "Object storage for apps and agents. Use a scoped key for management operations. Use signed URLs as returned, without adding authorization headers.",
     "license": {
       "name": "MIT",

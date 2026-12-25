@@ -3,6 +3,7 @@ import contextlib
 import http.server
 import os
 from pathlib import Path
+import secrets
 import signal
 import socketserver
 import subprocess
@@ -16,8 +17,9 @@ MAX_OUTPUT = 64 * 1024**2
 
 
 def export(source):
+    pipe = "fasttrack_" + secrets.token_hex(12)
     with subprocess.Popen(
-        [sys.executable, "-I", "-B", "/app/convert.py", source.name],
+        [sys.executable, "-I", "-B", "/app/convert.py", source.name, pipe],
         cwd=source.parent,
         env={"LANG": "C.UTF-8", "HOME": str(source.parent),
              "TMPDIR": str(source.parent), "PATH": "/usr/bin:/bin", "SAL_USE_VCLPLUGIN": "svp"},
@@ -32,6 +34,10 @@ def export(source):
             # Also stop a child office process if the importer hung or exited early.
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(task.pid, signal.SIGKILL)
+            # UNO may leave a socket outside the per-document temporary directory.
+            channel = Path("/tmp") / ("OSL_PIPE_" + pipe)
+            if channel.is_socket():
+                channel.unlink(missing_ok=True)
 
 
 class Handler(http.server.BaseHTTPRequestHandler):

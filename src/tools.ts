@@ -33,7 +33,7 @@ async function result(fn: () => object | Promise<object>): Promise<CallToolResul
 
 export function makeTools(service: Service, p: Principal) {
   const server = new McpServer(
-    { name: 'fasttrack', version: '0.2.0' },
+    { name: 'fasttrack', version: '0.2.1' },
     {
       instructions:
         'When asked to share a file, return shareUrl for in-browser viewing and downloadUrl for the original. Use url for raw bytes in apps. Links may expire. Never publish unless explicitly asked.',
