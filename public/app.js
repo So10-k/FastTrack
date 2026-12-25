@@ -721,7 +721,7 @@ function integrations() {
     <ol><li>Choose a folder and link lifetime.</li><li>Download your private .sxcu file.</li><li>Double-click it to import into ShareX.</li></ol>
     <button class="primary" id="sharex">${icon(Download)} Set up ShareX</button></section>
     <section class="card"><div class="cardtitle">${icon(Code2, 22)}<h2>HTTP API</h2></div><p>Upload from a script or request a signed URL from an app backend.</p>${code(cmd)}
-    <button id="api">${icon(KeyRound)} Create API key</button></section>
+    <div class="buttons wrap"><button id="api">${icon(KeyRound)} Create API key</button><a class="action" href="/openapi.json" download="fasttrack.openapi.json">${icon(Download, 16)} OpenAPI</a></div></section>
     <section class="card"><div class="cardtitle">${icon(Database, 22)}<h2>Object storage</h2></div>
     <p>${me.storage === 's3' ? 'Files live in your private S3 bucket. Each object’s details include its native S3 key.' : 'This deployment stores file bytes on disk. You can also start a new instance with S3 storage.'}</p>
     <dl><dt>Backend</dt><dd>${me.storage === 's3' ? 'S3' : 'Local disk'}</dd><dt>Object limit</dt><dd>${bytes(me.maxBytes)}</dd><dt>Public cache</dt><dd>${me.publicTTL} seconds</dd></dl>

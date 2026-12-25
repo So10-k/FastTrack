@@ -143,3 +143,12 @@ test('one-use SSH sign-in, short-lived console sessions and logout', async (t) =
   await restart();
   await call('/v1/me', 'GET', undefined, fresh, 401);
 });
+test('OpenAPI advertises the configured origin and uses bearer auth only for management', async (t) => {
+  const { base, admin } = await setup(t);
+  const res = await fetch(base + '/openapi.json');
+  const spec = await res.json();
+  assert.equal(spec.servers[0].url, base);
+  assert.ok(spec.paths['/v1/uploads'].post);
+  assert.deepEqual(spec.paths['/put/{id}'].put.security, []);
+  assert.ok(!JSON.stringify(spec).includes(admin));
+});

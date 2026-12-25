@@ -69,7 +69,7 @@ Only tools covered by the key are listed. Public uploads require both write and 
 
 ## Upload from an app
 
-Create a scoped key in **Access keys**. With `FASTTRACK_URL` and `FASTTRACK_TOKEN` set, use either of these examples.
+Import the [OpenAPI 3.1 description](public/openapi.json) from `/openapi.json` on your deployment to get the configured server URL. Create a scoped key in **Access keys**. With `FASTTRACK_URL` and `FASTTRACK_TOKEN` set, use either of these examples.
 
 ```sh
 curl --fail-with-body -H "Authorization: Bearer $FASTTRACK_TOKEN" \

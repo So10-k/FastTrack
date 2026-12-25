@@ -1,5 +1,7 @@
 # FastTrack HTTP API
 
+Import `GET /openapi.json` into your API client for the app-facing operations. The spec uses the configured origin and omits operator and session endpoints.
+
 Use a scoped key as `Authorization: Bearer <key>` on management calls. Keep the key on a trusted backend. Signed PUT and file URLs carry their own authorization. All timestamps are Unix seconds.
 
 ## Delegate an upload

@@ -77,7 +77,7 @@ export async function build(cfg: Config) {
         .header('Access-Control-Allow-Origin', origin)
         .header('Vary', 'Origin')
         .header('Access-Control-Expose-Headers', 'Upload-Offset');
-    } else if (req.url.startsWith('/f/')) {
+    } else if (req.url.startsWith('/f/') || req.url === '/openapi.json') {
       reply
         .header('Access-Control-Allow-Origin', '*')
         .header(
@@ -134,6 +134,8 @@ export async function build(cfg: Config) {
       return reply.type(contentType(file) || 'application/octet-stream').send(bytes);
     });
   }
+  const apiSchema = JSON.parse(readFileSync(new URL('./public/openapi.json', import.meta.url), 'utf8'));
+  app.get('/openapi.json', async () => ({ ...apiSchema, servers: [{ url: cfg.base }] }));
   app.get('/healthz', async () => ({ status: 'ok' }));
   app.get('/readyz', async (_req, reply) => {
     try {
