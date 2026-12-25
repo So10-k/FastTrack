@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+*.sxcu
+node_modules/
+dist/
+data/
+*.sqlite*
+.DS_Store
+*.log
+coverage/

@@ -1,0 +1,10 @@
+*
+!src
+!src/**
+!public
+!public/**
+!scripts
+!scripts/**
+!package*.json
+!tsconfig.json
+!LICENSE
